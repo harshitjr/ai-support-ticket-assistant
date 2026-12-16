@@ -20,7 +20,7 @@ def _float(name: str, default: float) -> float:
 DATA_DIR = ROOT / "data"
 MODULES_DIR = DATA_DIR / "modules"
 DEFAULT_TICKETS = DATA_DIR / "tickets" / "past_tickets.json"
-INDEX_DIR = Path(os.getenv("INDEX_DIR", str(ROOT / "index")))
+INDEX_DIR = Path(os.getenv("INDEX_DIR", "").strip() or str(ROOT / "index"))
 CACHE_DIR = ROOT / ".cache"
 
 MODULES = ["finance", "inventory", "sales", "procurement", "hr_payroll"]

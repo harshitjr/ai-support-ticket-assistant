@@ -113,4 +113,7 @@ def main(argv: list[str] | None = None) -> None:
     s.set_defaults(fn=cmd_view)
 
     a = p.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):   # Windows consoles default to cp1252; LLM text may not fit
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(a.fn(a))
