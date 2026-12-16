@@ -1,0 +1,10 @@
+# Tested with Python 3.12.10 on Windows 11.
+groq==1.7.0
+python-dotenv==1.2.4
+rank-bm25==0.2.2
+fastembed==0.10.0
+numpy==2.5.5
+# tests and optional MCP server
+pytest==9.2.0
+jsonschema==4.26.0
+mcp==2.3.0

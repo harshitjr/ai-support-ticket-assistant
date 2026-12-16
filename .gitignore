@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+index/
+.cache/
+.pytest_cache/
+runs/
+predictions*.jsonl
+*_input.jsonl
