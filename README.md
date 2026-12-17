@@ -62,7 +62,7 @@ ticket -> ingest -> retrieve -> rules (second opinion) -> LLM analyse -> guardra
 | LLM | `solution/analyse.py`, `prompts.py`, `llm.py` | One Groq call per ticket in JSON mode, with the ticket marked as untrusted data and the top 8 evidence items. The model must first fill an `evidence_check` (does each source apply to this ticket, and why). Hard time budget; rate limits are retried only while time remains. |
 | Guardrails | `solution/guardrails.py` | Citations must exist, must have been retrieved, and must be marked as applying in the evidence check (hedged reasons such as "likely" are rejected). If nothing applies, the answer becomes a fixed "no documented fix, we will not guess" template, so a guessed fix never reaches the user. Visibility is set by code; developer vocabulary is removed from every public field. |
 | Confidence | `solution/confidence.py` | Evidence-based score: retrieval strength, error-code match, clarity, rules-vs-LLM agreement. Capped at 0.30 when there is no documented answer. |
-| View | `solution/view.py` | Builds the output from an allow-list. The fix is shown only when `--role developer` and `--user` equals `--assigned-to`. Does not import any LLM code. |
+| View | `solution/view.py` | Builds the output from an allow-list. The fix is shown only when `--role developer` and `--user` equals `--assigned-to`. Staff views (not the client's) add a review flag when confidence is below 0.4. Does not import any LLM code. |
 
 Any failure inside the pipeline produces a valid `manual` prediction, so `predict` never skips a ticket.
 
@@ -109,6 +109,8 @@ All settings are environment variables; see [.env.example](.env.example).
 | `LLM_TIMEOUT_S` / `TICKET_BUDGET_S` | 10 / 13 | Per-call and per-ticket time limits (seconds) |
 | `LLM_PRICE_INPUT_PER_M` / `LLM_PRICE_OUTPUT_PER_M` | price table | USD per million tokens, used for `cost_usd` |
 | `EMBED_MODEL` | `BAAI/bge-small-en-v1.5` | Local embedding model (fastembed / ONNX) |
+| `INDEX_DIR` | `index/` | Where `index` writes and `predict` reads the search index |
+| `REVIEW_CONFIDENCE_BELOW` | `0.4` | Staff views flag answers below this confidence for human review (display only) |
 | `CANDIDATE_NAME` | | Written into `metrics.json` |
 
 ## Repository layout

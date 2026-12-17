@@ -58,5 +58,10 @@ _default_price = PRICE_TABLE.get(LLM_MODEL, (0.0, 0.0))
 PRICE_IN_PER_M = _float("LLM_PRICE_INPUT_PER_M", _default_price[0])
 PRICE_OUT_PER_M = _float("LLM_PRICE_OUTPUT_PER_M", _default_price[1])
 
+# --- viewing --------------------------------------------------------------
+# Staff views flag an answer for human review when its confidence is below this value.
+# Display only: predictions and metrics do not change.
+REVIEW_CONFIDENCE_BELOW = _float("REVIEW_CONFIDENCE_BELOW", 0.4)
+
 # --- reporting ------------------------------------------------------------
 CANDIDATE_NAME = os.getenv("CANDIDATE_NAME", "Your Name").strip()

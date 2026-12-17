@@ -98,3 +98,20 @@ def test_view_does_not_depend_on_llm():
     src = (Path(__file__).resolve().parents[1] / "solution" / "view.py").read_text(encoding="utf-8")
     for mod in ("llm", "analyse", "prompts", "groq"):
         assert f"import {mod}" not in src and f"from .{mod}" not in src
+
+
+# --- low-confidence review flag (staff only, display only) ------------------
+
+@pytest.mark.parametrize("conf, flagged", [(0.95, False), (0.4, False), (0.39, True), (0.3, True), (None, True), ("high", True)])
+@pytest.mark.parametrize("role", ["support", "functional", "developer"])
+def test_staff_see_review_flag_when_confidence_is_low(role, conf, flagged):
+    pred = {**TECH_PRED, "confidence": conf}
+    out = render(pred, role, "dev_17", "dev_17")
+    assert ("review" in out) == flagged
+    if flagged:
+        assert out["review"]["needed"] is True
+
+
+def test_client_never_sees_review_flag():
+    out = render({**TECH_PRED, "confidence": 0.1}, "client")
+    assert "review" not in out and "confidence" not in out

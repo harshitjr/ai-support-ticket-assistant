@@ -3,6 +3,7 @@
 The viewer comes ONLY from the command-line options. The output is built from an
 allow-list of fields, so nothing is shown unless this code copies it on purpose.
 The developer fix is copied only when role == developer AND user == assigned_to.
+Staff views (not the client's) carry a review flag when the confidence is low.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ ROLES = ("client", "support", "functional", "developer")
 ESCALATED = "This ticket was escalated to the technical team."
 TECH_NOTE = "Technical ticket: the fix is visible only to the developer assigned to it."
 MANUAL_NOTE = "This request is handled by our team directly; a person will contact you."
+REVIEW_NOTE = "Low confidence: please review this answer before sending it to the client."
 
 
 def is_assigned_developer(role: str, user: str | None, assigned_to: str | None) -> bool:
@@ -91,7 +93,17 @@ def render(pred: dict, role: str, user: str | None = None, assigned_to: str | No
     if staff:
         out["sources"] = [c.get("id") for c in pred.get("citations") or []]
         out["confidence"] = pred.get("confidence")
+        if needs_review(pred.get("confidence")):
+            out["review"] = {"needed": True, "note": REVIEW_NOTE}
     return out
+
+
+def needs_review(confidence, threshold: float | None = None) -> bool:
+    """Low or missing confidence means a person should check the answer before it is sent."""
+    threshold = config.REVIEW_CONFIDENCE_BELOW if threshold is None else threshold
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        return True
+    return confidence < threshold
 
 
 def find(predictions_path: Path, ticket_id: str) -> dict | None:
