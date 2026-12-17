@@ -11,8 +11,8 @@ from .schemas import Decision
 
 # --- R1: not a standard support problem ---------------------------------------------
 NON_SUPPORT_PATTERNS = {
-    "training request": r"\b(training|workshop|teach|tutorial|course|onboarding session)\b",
-    "new feature or project": r"\b(build|develop|create|design|make|add)\b.{0,25}\bnew\b|\bnew (feature|report|dashboard|screen|module|integration|connection|app)\b|\bnever had\b|\bfeature request\b|\bcustomi[sz]",
+    "training request": r"\b(training|teach|tutorial|course|onboarding session)\b",
+    "new feature or project": r"\b(build|develop|create|design|make|add)\b.{0,25}\bnew\b|\bnew (feature|report|dashboard|screen|module|integration|connection|app)\b|\bfeature request\b|\bcustomi[sz]",
     "commercial question": r"\b(licen[cs]e|subscription|renewal|pricing)\b|\bhow much (will|does|would)\b",
     "hardware or IT outside the ERP": r"\b(scanner|laptop|keyboard|mouse|monitor|vpn|wi-?fi|router|internet connection|printer driver)\b",
     "data migration project": r"\bmigrat|\bold (\w+ )?system\b|\byears of (old )?(data|records)\b",
@@ -23,7 +23,7 @@ _NON_SUPPORT_RES = {k: re.compile(v, re.I) for k, v in NON_SUPPORT_PATTERNS.item
 # --- R2: missing information --------------------------------------------------------------
 LACK_RES = [
     re.compile(r"\b(?:i |we )?(?:don'?t|do not|didn'?t|did not|can'?t|cannot) (?:have|know|find|share|tell)\b(?: (?:the|an?|any|our|which))? ?([^.;!?]{3,80})", re.I),
-    re.compile(r"\bno ((?:sample|example|screenshot|file|log|error (?:number|code|message)|details?)s?)\b", re.I),
+    re.compile(r"\bno ((?:sample|screenshot|file|log|error (?:number|code|message)|details?)s?)\b", re.I),
     re.compile(r"\bnot sure (?:which|what|about) ([^.;!?]{3,60})", re.I),
 ]
 VAGUE_RE = re.compile(r"\b(not working|doesn'?t work|pls (check|help|sort|see)|please (check|help|see)|some issue|something wrong|any update|not right|wrong again)\b", re.I)
@@ -103,7 +103,10 @@ def choose_module(f: TicketFeatures, r: Retrieval) -> str:
 
 
 def pick_sources(f: TicketFeatures, r: Retrieval) -> list[Candidate]:
-    """Sources that look like they really address the ticket."""
+    """Sources that look like they really address the ticket (and are not ruled out by it)."""
+    from .analyse import contradiction, documented_cause
+
+    r = Retrieval([c for c in r.candidates if not contradiction(f.text, documented_cause(c))], r.queries)
     if not r.candidates:
         return []
     top = r.candidates[0]

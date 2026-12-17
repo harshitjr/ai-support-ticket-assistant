@@ -178,3 +178,21 @@ def test_clarity_floor_asks_for_missing_information(fake_assistant):
     p = fake_assistant.predict({**TICKET, "description": TICKET["description"] + " I don't have the order number."})
     assert p["clarity"]["is_clear"] is False
     assert p["solution"]["steps"][0].startswith("Please send:")
+
+
+def test_contradiction_rules_out_a_source():
+    from solution.analyse import contradiction
+    cause = "A saved supplier bill was never posted. The bill was only saved as a draft."
+    assert contradiction("Statement misses one posted bill, not a draft.", cause) == ["draf"]
+    assert contradiction("Bill will not save on 9.2.6.", "The save was processed twice.") == []   # symptom
+    assert contradiction("Do not accept the surplus.", "The buyer accepted extra goods.") == []    # instruction
+    assert contradiction("The approver has not left.", "The named approver had left the company.") == ["left"]
+
+
+def test_contradicted_source_is_not_cited(fake_assistant):
+    fake_assistant.llm = FakeLLM(_with_check(
+        [{"id": "T-10022", "applies": True, "why": "draft never posted"}], used_source_ids=["T-10022"],
+        public_summary="The bill was saved as a draft and never posted."))
+    p = fake_assistant.predict({**TICKET, "subject": "Statement leaves out a bill",
+                                "description": "Customer statement misses one posted bill. It is not a draft."})
+    assert p["citations"] == [] and p["debug"]["no_answer_template"] is True

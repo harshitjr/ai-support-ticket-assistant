@@ -92,7 +92,7 @@ yesterday still also just only so as than then too very any some all one same ab
 
 # Small domain lexicon so that BM25 matches common rewordings. Embeddings cover the rest.
 SYNONYMS = {
-    "voided": "cancelled", "void": "cancelled", "cancel": "cancelled", "canceled": "cancelled",
+    "cancel": "cancelled", "canceled": "cancelled",
     "salary": "pay", "wage": "pay", "wages": "pay", "paid": "pay",
     "invoice": "bill", "invoices": "bill", "bills": "bill",
     "expired": "expiry", "expire": "expiry", "useby": "expiry",

@@ -91,8 +91,52 @@ def analyse(llm: GroqLLM, f: TicketFeatures, r: Retrieval, deadline: float) -> t
     d.used_source_ids = [norm(s) for s in d.used_source_ids]
     for chk in d.evidence_check:
         chk["id"] = norm(chk["id"])
+    reject_contradicted(d, f.text, evidence)
     enforce_evidence_check(d)
     return d, res
+
+
+# --- deterministic contradiction check -------------------------------------------------
+# "not a draft", "no holds or transfers", "has not left": the ticket rules something out.
+NEG_RE = re.compile(r"\b(?:not|no|never|without|nor)\s+(?:an?\s+|the\s+|any\s+|other\s+|more\s+)?([a-z]{4,})"
+                    r"(?:\s+(?:or|and|nor)\s+([a-z]{4,}))?", re.I)
+# Words that describe a symptom or an instruction ("will not save", "do not accept"), not a ruled-out cause.
+NEG_SKIP = {"sure", "longer", "more", "than", "only", "error", "issue", "problem", "idea", "change", "need", "known",
+            "clear", "right", "same", "other", "just", "much", "sample", "file", "with", "have", "about", "such",
+            "there", "here", "what", "which", "working", "been", "even", "able", "until", "into", "save", "saving",
+            "post", "posting", "work", "open", "load", "show", "showing", "appear", "appearing", "print", "send",
+            "find", "come", "coming", "accept", "allow", "move", "take", "start", "go", "going", "know"}
+
+
+def _negated(text: str) -> set[str]:
+    out = set()
+    for m in NEG_RE.finditer(text):
+        for w in m.groups():
+            if w and w.lower() not in NEG_SKIP:
+                out.add(w.lower()[:4])
+    return out
+
+
+def contradiction(ticket_text: str, cause_text: str) -> list[str]:
+    """Terms the ticket rules out but the source names as (part of) its cause."""
+    asserted = {w[:4] for w in re.findall(r"[a-z]{4,}", cause_text.lower())} - _negated(cause_text)
+    return sorted(_negated(ticket_text) & asserted)
+
+
+def documented_cause(c) -> str:
+    """The cause a past ticket documents (module notes have no single cause)."""
+    if c.source_type != "ticket":
+        return ""
+    return f"{c.best.meta.get('root_cause') or ''} {c.best.meta.get('public_solution') or ''}"
+
+
+def reject_contradicted(d: Decision, ticket_text: str, evidence) -> None:
+    by_id = {c.source_id: c for c in evidence}
+    for chk in d.evidence_check:
+        c = by_id.get(chk["id"])
+        if chk["applies"] and c is not None and (hit := contradiction(ticket_text, documented_cause(c))):
+            chk["applies"] = False
+            chk["why"] = f"[rejected: ticket rules out {', '.join(hit)}] " + chk["why"]
 
 
 HEDGE_RE = re.compile(r"\b(likely|maybe|may|might|possibl[ey]|perhaps|could(?!n't| not)|probably|presumably)\b", re.I)

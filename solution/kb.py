@@ -33,14 +33,14 @@ MODULE_LEXICON = {
                 "accounting period", "balance", "matching", "posted bill", "account"],
     "inventory": ["stock", "store", "shelf", "count", "batch", "serial", "use-by", "expiry", "expired", "label",
                   "transfer", "reservation", "stock value", "valuation", "tool loan", "crate", "item", "goods"],
-    "sales": ["customer", "sales order", "order number", "delivery", "price list", "rate", "discount",
+    "sales": ["customer", "sales order", "delivery", "price list", "rate", "discount",
               "credit limit", "credit check", "government invoice", "customer bill", "return", "credit note",
-              "salesperson", "quote copy", "picking copy", "coupon", "order draft"],
+              "salesperson", "quote copy", "picking copy", "order draft"],
     "procurement": ["supplier", "purchase order", "buyer", "goods receipt", "quote request", "approval history",
-                    "catalogue", "requisition", "surplus", "received against", "order email", "buying"],
+                    "catalogue", "requisition", "order email", "buying"],
     "hr_payroll": ["employee", "payslip", "slip", "payroll", "salary", "leave", "attendance", "joining",
                    "hr ", "pay run", "bank file", "department", "contract", "emergency contact", "badge",
-                   "clock", "time sheet", "absent", "half-day", "half day"],
+                   "clock"],
 }
 
 
