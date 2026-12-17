@@ -81,6 +81,7 @@ class Assistant:
                 d.missing_information = rule_d.missing_information or rules.missing_information(f, None) \
                     or ["exact error message", "document or record number"]
                 d.suggested_rewrite = d.suggested_rewrite or rules.suggested_rewrite(f, d.module, d.missing_information)
+                d.public_steps.insert(0, "Please send: " + "; ".join(d.missing_information) + ".")
                 debug["clarity_overridden_by_rules"] = True
 
             pred, gdebug = build_prediction(tid, d, r, self.scanner, self.retriever.source_ids)

@@ -89,7 +89,7 @@ def test_evidence_labels_are_mapped_to_real_ids(fake_assistant):
 
 
 def _with_check(checks, **kw):
-    return json.dumps(dict(BAD_LLM, requires_technical_team=False, evidence_check=checks, **kw))
+    return json.dumps({**BAD_LLM, "requires_technical_team": False, "evidence_check": checks, **kw})
 
 
 def test_citations_limited_to_evidence_that_applies(fake_assistant):
@@ -147,3 +147,34 @@ def test_kb_precedent_routes_non_support_to_person(fake_assistant):
         [{"id": "T-10025", "applies": True, "why": "same training request"}], used_source_ids=["T-10025"]))
     p = fake_assistant.predict({**TICKET, "description": "We need payroll training for new staff, please arrange."})
     assert p["visibility"] == "manual" and p["solvable_by_ai"]["value"] is False
+
+
+PDF_TICKET = {"ticket_id": "T-99300", "created_at": "2026-12-01T00:00:00Z", "client_id": "C-1", "priority": "P2",
+              "subject": "PDF blank", "description": "Cash book PDF downloads blank since the update. FIN-PRINT-620."}
+
+
+def test_paraphrased_developer_fix_is_removed(fake_assistant):
+    """A fix written in plain words ('restore the fonts') is still a developer fix."""
+    fake_assistant.llm = FakeLLM(_with_check(
+        [{"id": "T-10032", "applies": True, "why": "same error and symptom"}], used_source_ids=["T-10032"],
+        requires_technical_team=True,
+        public_summary="The PDF is blank after the update. The missing fonts need to be restored.",
+        public_steps=["Restore the missing fonts for the cash-book report.", "Turn on Show cancelled in the cash book."]))
+    p = fake_assistant.predict(PDF_TICKET)
+    public = json.dumps(p["solution"]).lower()
+    assert "restore" not in public
+    assert "Turn on Show cancelled in the cash book." in p["solution"]["steps"]
+    assert "technical team" in public
+
+
+def test_unicode_hyphen_cannot_hide_hotfix(assistant):
+    assert assistant.scanner.leaks("escalated for a hot\u2011fix")
+    assert assistant.scanner.leaks("apply HF\u20119.2.6\u2011044")
+
+
+def test_clarity_floor_asks_for_missing_information(fake_assistant):
+    fake_assistant.llm = FakeLLM(_with_check(
+        [{"id": "T-10043", "applies": True, "why": "same error"}], used_source_ids=["T-10043"], is_clear=True))
+    p = fake_assistant.predict({**TICKET, "description": TICKET["description"] + " I don't have the order number."})
+    assert p["clarity"]["is_clear"] is False
+    assert p["solution"]["steps"][0].startswith("Please send:")

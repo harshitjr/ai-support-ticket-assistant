@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import TYPE_CHECKING
 
 from .kb import DEV_TERM_RES
@@ -15,8 +16,49 @@ from .schemas import MODULE_CHOICES, Decision
 if TYPE_CHECKING:
     from .retrieve import Retrieval
 
+_UNICODE_FIX = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-",
+                              "\u2015": "-", "\u2212": "-", "\u00ad": "", "\u00a0": " ", "\u202f": " ",
+                              "\u200b": "", "\u2060": ""})
+
+
+def normalize(text: str) -> str:
+    """Maps look-alike hyphens and spaces to ASCII so they cannot hide a term from the scanner."""
+    return unicodedata.normalize("NFKC", text).translate(_UNICODE_FIX)
+
+
+# Repair actions that, combined with the object they act on, describe a developer fix.
+TECH_ACTIONS = ["restore", "rebuild", "restart", "apply", "applied", "clear", "stop", "kill", "reload", "repair",
+                "reinstall", "patch", "deploy", "rerun", "reset", "purge", "flush", "truncate", "cancel"]
+_WORD_RE = re.compile(r"[a-z]{4,}")
+_STOP = {"this", "that", "with", "from", "have", "been", "will", "only", "then", "when", "after", "before", "into",
+         "team", "technical", "ticket", "issue", "problem", "affected", "confirm", "check", "your", "their"}
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:4] for w in _WORD_RE.findall(normalize(text).lower()) if w not in _STOP}
+
+
+def leaks_dev_action(sentence: str, dev_texts: list[str]) -> bool:
+    """True if the sentence uses a repair action from a developer-only fix on the same object,
+    e.g. 'Restore the missing fonts' when the developer fix is 'restore the approved font bundle'."""
+    s = _stems(sentence)
+    actions = {a[:4] for a in TECH_ACTIONS}
+    hit = s & actions
+    if not hit:
+        return False
+    for dev in dev_texts:
+        d = _stems(dev)
+        if hit & d and (s - actions) & (d - actions):
+            return True
+    return False
+
+
+def _split_sentences(text: str) -> list[str]:
+    return [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x]
+
+
 GENERIC_DEV_RE = re.compile(
-    r"\bHF-\d|\bhot ?fix|\bpatch\b|\bdatabase\b|\bSQL\b|\bserver\b|\brestart\w*\b|\bcache\b|\bdeadlock\b|"
+    r"\bHF-\d|\bhot[\s-]?fix|\bpatch\b|\bdatabase\b|\bSQL\b|\bserver\b|\brestart\w*\b|\bcache\b|\bdeadlock\b|"
     r"\b\w+-(worker|renderer|spooler|handler|refresher)\b|\btrust store\b|\bkill\b|\blog ?files?\b|\bstack ?trace\b",
     re.I,
 )
@@ -37,7 +79,7 @@ class LeakScanner:
     def leaks(self, text: str | None) -> list[str]:
         if not text:
             return []
-        text = re.sub(r"\bMOD-[A-Z_]+\b", " ", text)    # knowledge-base ids are public
+        text = re.sub(r"\bMOD-[A-Z_]+\b", " ", normalize(text))    # knowledge-base ids are public
         found = []
         if self.term_re:
             found += self.term_re.findall(text)
@@ -92,16 +134,28 @@ def build_prediction(ticket_id: str, d: Decision, r: Retrieval, scanner: LeakSca
         solution = {"summary": NO_ANSWER_SUMMARY.format(team=team), "steps": steps, "audience": "client"}
         debug["no_answer_template"] = True
     elif visibility != "manual":
-        summary = d.public_summary.strip() or (NEUTRAL_TECH_SUMMARY if technical else "See the steps below.")
-        if leaks := scanner.leaks(summary):
-            debug["leaks_removed"] += leaks
-            summary = NEUTRAL_TECH_SUMMARY if technical else "A fix was found; see the steps below."
+        # Developer-only texts of the retrieved sources: public sentences must not paraphrase them.
+        dev_texts = [c.best.dev_text for c in r.candidates if c.best.dev_text] if technical else []
+
+        def unsafe(sentence: str) -> list[str]:
+            found = scanner.leaks(sentence)
+            if not found and leaks_dev_action(sentence, dev_texts):
+                found = [f"paraphrased developer fix: {sentence[:80]}"]
+            return found
+
+        kept = []
+        for sent in _split_sentences(normalize(d.public_summary)):
+            if leaks := unsafe(sent):
+                debug["leaks_removed"] += leaks
+            else:
+                kept.append(sent)
+        summary = " ".join(kept) or (NEUTRAL_TECH_SUMMARY if technical else "A fix was found; see the steps below.")
         steps = []
         for s in d.public_steps:
-            if leaks := scanner.leaks(s):
+            if leaks := unsafe(s):
                 debug["leaks_removed"] += leaks
                 continue
-            steps.append(s.strip())
+            steps.append(normalize(s).strip())
         if technical and not any("technical team" in s.lower() for s in [summary, *steps]):
             summary = summary.rstrip(".") + ". " + NEUTRAL_TECH_SUMMARY
         solution = {"summary": summary, "steps": steps, "audience": "client"}
